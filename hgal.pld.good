@@ -1,0 +1,93 @@
+GAL22V10
+HGALSYS
+
+CLK   RESET  NC     NC     NC     NC     NC     NC     NC     NC     NC     GND
+NC    LTICK  HVIS   /HSYNC H6     H5     H4     H3     H2     H1     H0     VCC
+
+AR = /RESET
+
+; --- 7-BIT SYNCHRONOUS COUNTER (0 to 113) ---
+; Wrap condition at 113 (0b1110001): H6 * H5 * H4 * /H3 * /H2 * /H1 * H0
+; Not-113 condition: /H6 + /H5 + /H4 + H3 + H2 + H1 + /H0
+
+H0.R = /H0
+
+H1.R = H0 * /H1 * /H6
+     + H0 * /H1 * /H5
+     + H0 * /H1 * /H4
+     + H0 * /H1 * H3
+     + H0 * /H1 * H2
+     + /H0 * H1
+
+H2.R = H0 * H1 * /H2
+     + /H0 * H2
+     + /H1 * H2
+
+H3.R = H0 * H1 * H2 * /H3
+     + /H0 * H3
+     + /H1 * H3
+     + /H2 * H3
+
+; Clear H4, H5, H6 ONLY when H == 113 (H6 * H5 * H4 * /H3 * /H2 * /H1 * H0)
+; Notice: any hold term with /H0 is already 0 at 113 (since H0=1 at 113).
+; Any hold term with /H1, /H2, /H3 only needs /H6, /H5, or /H4 when H0=1!
+
+H4.R = H0 * H1 * H2 * H3 * /H4
+     + /H0 * H4
+     + /H1 * H4 * /H6
+     + /H1 * H4 * /H5
+     + /H2 * H4 * /H6
+     + /H2 * H4 * /H5
+     + /H3 * H4 * /H6
+     + /H3 * H4 * /H5
+
+H5.R = H0 * H1 * H2 * H3 * H4 * /H5
+     + /H0 * H5
+     + /H1 * H5 * /H6
+     + /H1 * H5 * /H4
+     + /H2 * H5 * /H6
+     + /H2 * H5 * /H4
+     + /H3 * H5 * /H6
+     + /H3 * H5 * /H4
+     + /H4 * H5
+
+H6.R = H0 * H1 * H2 * H3 * H4 * H5 * /H6
+     + /H0 * H6
+     + /H1 * H6 * /H5
+     + /H1 * H6 * /H4
+     + /H2 * H6 * /H5
+     + /H2 * H6 * /H4
+     + /H3 * H6 * /H5
+     + /H3 * H6 * /H4
+     + /H4 * H6
+     + /H5 * H6
+
+; --- LINE_TICK (Fires high during count 113 to enable V-counter on next clock) ---
+LTICK.R = H6 * H5 * H4 * /H3 * /H2 * /H1 * /H0
+
+; --- H_VISIBLE (Active High: ticks 0 to 79, drops low at tick 80) ---
+; Sets at tick 113 (so H=0 starts visible), clears at tick 79 (0b1001111) so tick 80 is blank
+HVIS.R = H6 * H5 * H4 * /H3 * /H2 * /H1 * H0
+       + HVIS * /H6
+       + HVIS * H5
+       + HVIS * H4
+       + HVIS * /H3
+       + HVIS * /H2
+       + HVIS * /H1
+       + HVIS * /H0
+
+; --- /H_SYNC (Active Low: pulses low during ticks 91 to 99 -> 9 clocks = 5.03 us) ---
+; Sets internal Q=1 at tick 90 (0b1011010) so /HSYNC goes low at tick 91,
+; Holds Q=1 until tick 99 (0b1100011) so /HSYNC returns high at tick 100.
+HSYNC.R = H6 * /H5 * H4 * H3 * /H2 * H1 * /H0
+        + HSYNC * /H6
+        + HSYNC * /H5
+        + HSYNC * H4
+        + HSYNC * H3
+        + HSYNC * H2
+        + HSYNC * /H1
+        + HSYNC * /H0
+
+DESCRIPTION
+Verified GALasm Horizontal Sync and Blanking Generator (0-113)
+

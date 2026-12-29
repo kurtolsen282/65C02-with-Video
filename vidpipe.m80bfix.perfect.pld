@@ -1,0 +1,55 @@
+GAL22V10
+VIDPIPE
+
+CLK     Q0      Q1      Q2      Q3      M80B    H1      HVIS    VVIS    H2      H3      GND
+H4      PIXCLK  ADDCLK  /LATCLK /SHLD   VISIBLE HVIS_D3 HVIS_D2 CBURST  COLOREN HVIS_D1 VCC
+
+; Reconstructed exact working version from ATF22V10C readback (vidpipe.good.jed)
+
+; --- 1. PIXEL SHIFT CLOCK MUX (PIXCLK - COMBINATORIAL) ---
+PIXCLK = /M80B * Q0
+       +  M80B * /CLK
+
+; --- 2. VRAM ADDRESS COUNTER CLOCK (ADDCLK - REGISTERED) ---
+ADDCLK.R =  M80B * /Q2 * /Q1 * /Q0
+         + /M80B * /Q3 * /Q2 * /Q1 * /Q0
+
+; --- 3. 74HC374 PIPELINE LATCH CLOCK (/LATCLK - REGISTERED) ---
+; Tick 5 (101) in M80B mode: samples cleanly inside PHI2=L (Q1=0)
+; Tick 15 (1111) in 40-byte mode: samples cleanly inside PHI2=L (Q1=0)
+LATCLK.R =  M80B *  Q2 * Q1 *  Q0
+         + /M80B *  Q3 *  Q2 *  Q1 *  Q0
+
+; --- 4. 74HC165 SHIFTER PARALLEL LOAD (/SHLD - DELAY-MATCHED TO PIXCLK) ---
+SHLD =  M80B * /Q2 * /Q1 *  Q0 * /CLK
+     + /M80B * /Q3 * /Q2 * /Q1 *  Q0 * CLK
+
+; --- 5. VISIBLE WINDOW (ALIGNED TO SHIFTER BOUNDARY, ZERO RIGHT-EDGE LEAK) ---
+; Pin 23 (HVIS_D1): 2 terms (fits 8-term macrocell)
+; Pin 20 (HVIS_D2): 2 terms (stays on Pin 20 for U3-U6 counter AND gate)
+; Pin 19 (HVIS_D3): 9 terms (fits 16-term macrocell on Pin 19)
+
+HVIS_D1.R =  ADDCLK * HVIS
+          + /ADDCLK * HVIS_D1
+
+HVIS_D2.R =  ADDCLK * HVIS_D1
+          + /ADDCLK * HVIS_D2
+
+HVIS_D3.R =  M80B * /Q2 * /Q1 * /Q0 * HVIS_D2
+          +  M80B *  Q2 * HVIS_D3
+          +  M80B *  Q1 * HVIS_D3
+          +  M80B *  Q0 * HVIS_D3
+          + /M80B * /Q3 * /Q2 * /Q1 * /Q0 * HVIS_D2
+          + /M80B *  Q3 * HVIS_D3
+          + /M80B *  Q2 * HVIS_D3
+          + /M80B *  Q1 * HVIS_D3
+          + /M80B *  Q0 * HVIS_D3
+
+VISIBLE = HVIS_D3 * VVIS
+
+; --- 6. NTSC COLORBURST ENABLE GATE (CBURST - REGISTERED) ---
+CBURST.R = COLOREN * /HVIS * /H4 * /H3 *  H2 *  H1
+         + COLOREN * /HVIS * /H4 *  H3 * /H2 * /H1
+
+DESCRIPTION
+3.58 MHz Bus ATF22V10C Video Pipeline & Colorburst Strobe Controller (Right-Edge Trimmed)
